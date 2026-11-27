@@ -47,6 +47,13 @@ an agent, that agent's Verified by Concordium badge is valid).
 
 ## Live on testnet
 
+Hosted verifier (testnet): **https://apix-verifier.vercel.app** — try it as a client agent:
+
+```bash
+node dist/cli/index.js concordium request https://github.com/tdeu/concordium-agent-safe \
+  --server https://apix-verifier.vercel.app --key /keys/client.export --max 2
+```
+
 | What | Link |
 |---|---|
 | Agent registration (APIX Verifier #1480) | [65e88803…](https://ccdexplorer.io/testnet/transaction/65e88803135e618ca7661106105cf20a70361c7fc234d422894cbf16a9165171) |
@@ -58,6 +65,8 @@ an agent, that agent's Verified by Concordium badge is valid).
 | Client agent registration (APIX Demo Client Agent #1522, badge `JyP9YTHyNUJRd71gBmtEL`) | [12271e02…](https://ccdexplorer.io/testnet/transaction/12271e02374a285f59870eb3ba8d6e2bbaef2db63ba1bdd0bc094ed3ad32a740) |
 | Full flow: client agent pays for a check of concordium-agent-safe | [f0158302…](https://ccdexplorer.io/testnet/transaction/f015830254fa89e9eeeb09a50b7e1c0be82754966fc1ab4a8db20f1a77363ae7) |
 | Full flow: attestation **PASS** naming the client agent's badge (`apix concordium trust … --require-badge` → ALLOW) | [82efcc71…](https://ccdexplorer.io/testnet/transaction/82efcc712a08d20288467cabf05bbd47125e63455d09ad6a72eeca075a946841) |
+| Hosted service: client agent pays the verifier on Vercel | [9cd79f15…](https://ccdexplorer.io/testnet/transaction/9cd79f15b1209ad2552200531983ec410e90b4f19db70e85e7575616c41ff43f) |
+| Hosted service: attestation **PASS** for concordium-agent-safe, naming the client agent's badge | [f9d40bcb…](https://ccdexplorer.io/testnet/transaction/f9d40bcb4381e7023be22ffbf642b467d5399a348d78357664a6018382b3863d) |
 | Agent Cards | [APIX Verifier](https://apix-agent-card.vercel.app/.well-known/agent-card.json), [client agent](https://apix-agent-card.vercel.app/client/agent-card.json) |
 
 ## What the checks look for
