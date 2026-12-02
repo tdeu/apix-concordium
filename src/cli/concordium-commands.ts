@@ -12,6 +12,7 @@ import { createVerifierServer } from '../concordium/server';
 import { LocalFacilitator, payFor, ccdExplorerTx } from '../concordium/payment';
 import { latestCommit, parseGithubUrl } from '../concordium/github-source';
 import { reportHash } from '../verify/report';
+import { VERIFICATION_ENERGY, priceOf, formatCcd, formatEuro } from '../concordium/fees';
 import { VerifyReport } from '../verify/types';
 import {
   agentsByOwner, APIX_SKILLS, buildCard, checkBadge, checkHostedCard, contractInfo, pinCard, registerAgent, sha256Hex,
@@ -349,6 +350,33 @@ export function registerConcordiumCommands(program: Command, apixVersion = 'dev'
         process.exitCode = 1;
       }
     }));
+
+  ccd
+    .command('fees')
+    .description('What one paid verification costs the service in fees, from the live chain parameters')
+    .option('--network <network>', 'testnet or mainnet', 'mainnet')
+    .option('--per-month <count>', 'Also price this many verifications a month', '1000')
+    .action(async (options: { network: string; perMonth: string }) => {
+      const cfg = networkConfig(options.network);
+      const { client } = await import('../concordium/chain');
+      const params = await client(cfg).getBlockChainParameters();
+      const rows: Array<[string, bigint]> = [
+        ['Sponsored x402 payment (fee paid by the service)', VERIFICATION_ENERGY.sponsoredPayment],
+        ['Attestation (RegisterData)', VERIFICATION_ENERGY.attestation],
+        ['Total per verification', VERIFICATION_ENERGY.sponsoredPayment + VERIFICATION_ENERGY.attestation],
+      ];
+      console.log(chalk.bold(`Fees on Concordium ${cfg.network} (live chain parameters)`));
+      for (const [label, energy] of rows) {
+        const q = priceOf(energy, params.euroPerEnergy, params.microGTUPerEuro);
+        console.log(`  ${label.padEnd(50)} ${String(energy).padStart(5)} NRG  ${formatEuro(q.euro).padStart(10)}  ${formatCcd(q.microCcd)}`);
+      }
+      const count = BigInt(Math.max(0, Math.floor(Number(options.perMonth) || 0)));
+      if (count > 0n) {
+        const total = priceOf((VERIFICATION_ENERGY.sponsoredPayment + VERIFICATION_ENERGY.attestation) * count, params.euroPerEnergy, params.microGTUPerEuro);
+        console.log(`  ${`${count} verifications a month`.padEnd(50)} ${''.padStart(9)}  ${formatEuro(total.euro).padStart(10)}  ${formatCcd(total.microCcd)}`);
+      }
+      console.log(chalk.gray('  Euro cost is fixed by the chain (euro per energy); the CCD amount follows the CCD/EUR rate.'));
+    });
 
   ccd
     .command('check <id>')
