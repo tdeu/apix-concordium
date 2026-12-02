@@ -136,7 +136,42 @@ serverless host; the chain is the source of truth, and `apix trust --tx` checks 
 
 ## Path to production
 
-To be completed: mainnet deployment, hosted service, fees and pricing, trusted attester keys.
+**What it costs to run.** One paid verification is two transactions: the client's x402 transfer (sponsored, so the
+service pays its fee) and the attestation. Concordium prices fees in euros through on-chain parameters, so the cost
+is predictable. Measured with `apix concordium fees --network mainnet` (live chain parameters, 2 Dec 2026):
+
+| | Energy | Fee |
+|---|---|---|
+| Sponsored x402 payment | 635 NRG | €0.0127 |
+| Attestation (RegisterData) | 708 NRG | €0.0142 |
+| **Per verification** | **1,343 NRG** | **€0.027** (≈ 11.2 CCD) |
+| 1,000 verifications a month | | €26.86 |
+
+**Pricing.** The demo charges 1 test CCD. On mainnet that would not cover the fees (1 CCD ≈ €0.0024), so the
+production price is set in euros, with fees under 15% of it: for example €0.25 per verification. Settling in a
+euro stablecoin over x402, rather than CCD, removes the exchange-rate risk on both sides.
+
+**Steps to mainnet**
+
+1. **Identity and registration.** Create the owner, attester and sponsor accounts from a real (KYC'd) Concordium
+   identity, register APIX Verifier in the mainnet Agent Registry, and pin its Agent Card with the badge.
+   Clients check the attester through that identity-backed badge, exactly as on testnet.
+2. **Keys.** Today the attester and sponsor keys are encrypted environment variables on the host. In production they
+   move to a key management service, the sponsor account holds only a float topped up by a monitored job, and the
+   attester key can be rotated: trust decisions name the attester account, so a rotation is announced through the
+   Agent Card.
+3. **Service.** The serverless function is enough at low volume (each run fits in its 120 s limit). The attestation
+   index moves from `/tmp` to a database, with rate limits and repo size limits per client. None of this touches
+   trust: anyone can re-check an attestation from the chain (`apix concordium trust --tx`).
+4. **Checks.** The 8 rules are deterministic on purpose: anyone can re-run them on the attested commit and get the same
+   verdict, which an AI verdict cannot promise. Production adds rules, versions them (the attestation already records
+   the APIX version) and publishes them.
+5. **From code to running agent.** An attestation covers a commit and its file tree hash, not the process an agent is
+   running. The next step binds them: the agent's own Agent Card declares the commit it runs, and a buyer requires
+   that commit to be attested PASS before paying it.
+
+**Who pays.** Agent builders who want to be trusted by agents that pay them, and platforms or marketplaces that
+require a PASS before listing an agent. The buyer side's check is free: it reads the chain.
 
 ## Repository
 
