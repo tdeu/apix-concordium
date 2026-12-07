@@ -352,9 +352,28 @@ export function registerConcordiumCommands(program: Command, apixVersion = 'dev'
     }));
 
   ccd
+    .command('evm-key')
+    .description('Create a test Ethereum key for a CIS-8 link (saved outside any repo; needs no funds)')
+    .requiredOption('--out <file>', 'Where to save the key, outside any git repository')
+    .action(run(async (options: { out: string }) => {
+      assertKeyOutsideRepo(options.out);
+      if (fs.existsSync(options.out)) throw new Error(`${options.out} already exists: not overwriting a key.`);
+      const { generateEvmKey } = require('../concordium/evm') as typeof import('../concordium/evm');
+      const key = generateEvmKey();
+      fs.writeFileSync(
+        options.out,
+        JSON.stringify({ kind: 'apix-evm-key', note: 'Test key for a CIS-8 link. Keep private.', ...key }, null, 2),
+        { mode: 0o600 }
+      );
+      console.log(chalk.green(`Saved to ${path.resolve(options.out)}`));
+      console.log(`Address:    ${key.address}`);
+      console.log(`Public key: ${key.publicKeyUncompressed.slice(0, 20)}…`);
+    }));
+
+  ccd
     .command('tools [names...]')
     .description('List the Agent Registry MCP tools; with names, save their input schemas to mcp-tools.json')
-    .action(async (names: string[]) => {
+    .action(run(async (names: string[]) => {
       const { listTools } = await import('../concordium/mcp');
       const tools = await listTools();
       if (!names || names.length === 0) {
@@ -364,7 +383,7 @@ export function registerConcordiumCommands(program: Command, apixVersion = 'dev'
       const picked = tools.filter(t => names.includes(t.name));
       fs.writeFileSync('mcp-tools.json', JSON.stringify(picked, null, 2));
       console.log(`Saved ${picked.length} schema(s) to ${path.resolve('mcp-tools.json')} (public data, no secrets).`);
-    });
+    }));
 
   ccd
     .command('fees')
