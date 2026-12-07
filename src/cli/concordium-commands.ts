@@ -306,47 +306,74 @@ export function registerConcordiumCommands(program: Command, apixVersion = 'dev'
     .option('--network <network>', 'testnet or mainnet', 'testnet')
     .action(run(async (repoUrl: string, options) => {
       const cfg = networkConfig(options.network);
-      const repo = parseGithubUrl(repoUrl);
-      const reasons: string[] = [];
-      const ok = (m: string) => console.log(chalk.green(`  ✓ ${m}`));
-      const bad = (m: string) => { reasons.push(m); console.log(chalk.red(`  ✗ ${m}`)); };
-
-      console.log(`Trust check: ${repo.url}${repo.ref ? '@' + repo.ref : ''}`);
-      const current = await latestCommit(repo);
-      console.log(chalk.gray(`  current commit ${current.slice(0, 12)}`));
-
-      let tx: string | undefined = options.tx;
-      if (!tx) {
-        const res = await fetch(`${options.verifier.replace(/\/$/, '')}/attestations?app=${encodeURIComponent(repo.url)}`);
-        if (!res.ok) throw new Error(`The verifier answered HTTP ${res.status}`);
-        const list = (await res.json() as { attestations: Array<{ txHash: string; commit?: string; ref?: string }> }).attestations
-          .filter(e => (e.ref ?? undefined) === (repo.ref ?? undefined));
-        const match = list.find(e => e.commit === current) ?? list[0];
-        tx = match?.txHash;
-      }
-      if (!tx) {
-        bad('no APIX attestation found for this repo');
-      } else {
-        const found = await readAttestation(cfg, tx);
-        const a = found.attestation;
-        console.log(chalk.gray(`  attestation ${ccdExplorerTx(cfg, tx)}`));
-        found.attester === options.attester ? ok(`signed on-chain by the trusted attester ${options.attester.slice(0, 8)}…`) : bad(`signed by ${found.attester}, not by the trusted attester`);
-        a.app.startsWith(repo.url) ? ok('attestation is about this repo') : bad(`attestation is about ${a.app}, not ${repo.url}`);
-        if (!a.c) bad('attestation does not record a commit');
-        else if (current.startsWith(a.c)) ok(`attested commit ${a.c} is the current code`);
-        else bad(`code changed since the attestation (attested ${a.c}, current ${current.slice(0, 12)})`);
-        a.v === 'pass' ? ok('verdict PASS') : bad(`verdict ${a.v.toUpperCase()}`);
-        if (a.s) {
-          const badge = await checkBadge(a.s, cfg.network) as { badge_valid?: boolean };
-          badge?.badge_valid ? ok(`agent badge ${a.s} is a valid Verified by Concordium badge`) : bad(`agent badge ${a.s} is not valid`);
-        } else if (options.requireBadge) {
-          bad('no agent badge recorded in the attestation');
-        }
-      }
-      if (reasons.length === 0) {
+      const { trustCheck } = await import('../concordium/trust');
+      console.log(`Trust check: ${repoUrl}`);
+      const r = await trustCheck(cfg, repoUrl, options);
+      console.log(chalk.gray(`  current commit ${r.commit.slice(0, 12)}`));
+      if (r.attestation) console.log(chalk.gray(`  attestation ${r.attestation.link}`));
+      for (const c of r.checks) console.log(c.ok ? chalk.green(`  ✓ ${c.message}`) : chalk.red(`  ✗ ${c.message}`));
+      if (r.agent?.owner) console.log(chalk.gray(`  owner account ${r.agent.owner}`));
+      if (r.agent?.linkedAddress) console.log(chalk.green(`  ✓ known on ${r.agent.linkedChain} as ${r.agent.linkedAddress} (CIS-8)`));
+      if (r.allow) {
         console.log(chalk.green.bold('ALLOW: verified by APIX, attested on Concordium, code unchanged'));
       } else {
-        console.log(chalk.red.bold(`DENY: ${reasons[0]}`));
+        console.log(chalk.red.bold(`DENY: ${r.reason}`));
+        process.exitCode = 1;
+      }
+    }));
+
+  ccd
+    .command('merchant')
+    .description('Run a demo merchant agent that only serves agents whose code is attested PASS (checked on-chain)')
+    .option('--attester <account>', 'APIX attester account it trusts', '34hyqL9dYjS1rnLfacRKVFPTZouPACo2waETtVqiVjFuRDpFJc')
+    .option('--verifier <url>', 'Where buyers get verified', 'https://apix-verifier.vercel.app')
+    .option('--item <text>', 'What it sells', 'Market data feed: EUR/CCD, 1 hour')
+    .option('--require-badge', 'Also require a valid Verified by Concordium badge for the buyer')
+    .option('--port <port>', 'Port', '8403')
+    .option('--network <network>', 'testnet or mainnet', 'testnet')
+    .action(run(async (options) => {
+      const cfg = networkConfig(options.network);
+      const { createMerchantServer } = await import('../concordium/merchant');
+      const server = createMerchantServer({
+        cfg, attester: options.attester, verifierUrl: options.verifier, item: options.item, requireBadge: !!options.requireBadge,
+      }, line => console.log(`${new Date().toISOString().slice(11, 19)} ${line}`));
+      server.listen(Number(options.port), () => {
+        console.log(chalk.bold(`Merchant agent on http://localhost:${options.port}`));
+        console.log(`  sells: ${options.item}`);
+        console.log(`  serves only agents attested PASS by ${options.attester.slice(0, 8)}…${options.requireBadge ? ' with a valid badge' : ''}`);
+      });
+      await new Promise(() => undefined);
+    }));
+
+  ccd
+    .command('buy <repo>')
+    .description('Act as a buyer agent: ask a merchant agent, presenting your APIX attestation (receipt)')
+    .option('--merchant <url>', 'Merchant agent URL', 'http://localhost:8403')
+    .option('--attestation <txHash>', 'Attestation transaction (default: read from --receipt)')
+    .option('--receipt <file>', 'Response saved by `apix concordium request`', 'apix-response.json')
+    .option('--no-receipt', 'Present no attestation')
+    .action(run(async (repoUrl: string, options) => {
+      let tx: string | undefined = options.attestation;
+      if (!tx && options.receipt && fs.existsSync(options.receipt)) {
+        const saved = JSON.parse(fs.readFileSync(options.receipt, 'utf8')) as { attestation?: { txHash?: string }; report?: { appId?: string } };
+        tx = saved.attestation?.txHash;
+        if (tx) console.log(chalk.gray(`Presenting the attestation from ${options.receipt}: ${tx.slice(0, 16)}…`));
+      }
+      const res = await fetch(`${options.merchant.replace(/\/$/, '')}/buy`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ repo: repoUrl, attestation: tx }),
+      });
+      const body = await res.json() as Record<string, any>;
+      for (const c of (body.checks ?? []) as Array<{ ok: boolean; message: string }>) {
+        console.log(c.ok ? chalk.green(`  ✓ ${c.message}`) : chalk.red(`  ✗ ${c.message}`));
+      }
+      if (body.status === 'served') {
+        if (body.buyer?.linkedAddress) console.log(chalk.green(`  ✓ merchant sees the buyer as ${body.buyer.linkedAddress} on ${body.buyer.linkedChain}`));
+        console.log(chalk.green.bold(`SERVED: ${body.item}`));
+      } else {
+        console.log(chalk.red.bold(`REFUSED: ${body.reason ?? body.error ?? res.status}`));
+        if (body.how_to_get_served) console.log(chalk.yellow(`  ${body.how_to_get_served}`));
         process.exitCode = 1;
       }
     }));

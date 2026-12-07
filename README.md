@@ -128,6 +128,20 @@ node dist/cli/index.js concordium trust https://github.com/tdeu/concordium-agent
   --attester 34hyqL9dYjS1rnLfacRKVFPTZouPACo2waETtVqiVjFuRDpFJc --verifier http://localhost:8402
 ```
 
+### A merchant agent that only serves verified agents
+
+```bash
+# Merchant: sells something, serves only agents whose *current* code is attested PASS (checked on-chain)
+node dist/cli/index.js concordium merchant --require-badge
+
+# Buyer: presents the attestation it got from APIX Verifier (read from apix-response.json)
+node dist/cli/index.js concordium buy https://github.com/tdeu/concordium-agent-safe
+```
+
+No attestation, a FAIL, or code changed since the attestation: `REFUSED`, with how to get verified.
+A PASS on the current commit, signed by the trusted attester, with a valid badge: `SERVED`, and the
+merchant sees who stands behind the buyer, including its linked Ethereum address.
+
 Registering your own agent: `apix concordium card` → host the file → `apix concordium register` →
 `apix concordium card --token-id <id>` → re-host → `apix concordium pin`.
 
