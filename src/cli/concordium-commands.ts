@@ -391,7 +391,10 @@ export function registerConcordiumCommands(program: Command, apixVersion = 'dev'
       }
       console.log(`2/2 Attaching the link to agent ${options.tokenId}…`);
       try {
-        const attached = await attachReference(cfg, wallet, Number(options.tokenId), externalKey);
+        const { storedKey } = await import('../concordium/cis8');
+        const stored = await storedKey(cfg, externalKey);
+        if (!stored) throw new Error('The CIS-8 link is not on-chain yet: run this command again in a minute.');
+        const attached = await attachReference(cfg, wallet, Number(options.tokenId), stored);
         if (attached.outcome !== 'success') throw new Error(`setExternalReference rejected: ${JSON.stringify(attached.rejectReason, bigintSafe)}`);
         console.log(chalk.green(`✅ Agent ${options.tokenId} now carries ${evm.address}: ${txLink(cfg, attached.txHash)}`));
       } catch (error) {

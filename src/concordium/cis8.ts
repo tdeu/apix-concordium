@@ -73,11 +73,18 @@ export async function ownerOfKey(cfg: NetworkConfig, externalKey: ExternalKeyId)
   return callTool('owner_of_key', { network: cfg.network, external_key: externalKey });
 }
 
-/** The external reference that points an agent at a CIS-8 binding (CIS-8004: registry address + Cis8 key). */
+/** The key as the CIS-8 registry stored it (it normalises Ethereum keys to the compressed form). */
+export async function storedKey(cfg: NetworkConfig, externalKey: ExternalKeyId): Promise<ExternalKeyId | undefined> {
+  const reg = (await ownerOfKey(cfg, externalKey)) as { external_key?: ExternalKeyId } | null;
+  return reg?.external_key;
+}
+
+/** The external reference that points an agent at a CIS-8 binding: {contract_address, kind: "Cis8", key}. */
 export function cis8Reference(cfg: NetworkConfig, externalKey: ExternalKeyId): Record<string, unknown> {
   return {
     contract_address: { index: Number(cfg.cis8.index), subindex: Number(cfg.cis8.subindex) },
-    kind: { Cis8: externalKey },
+    kind: 'Cis8',
+    key: externalKey,
   };
 }
 
