@@ -1,4 +1,4 @@
-import { evmKeyFromPrivate, generateEvmKey, personalSign, recoverPersonalSigner, personalMessageHash } from '../../concordium/evm';
+import { addressFromPublicKey, evmKeyFromPrivate, generateEvmKey, personalSign, recoverPersonalSigner, personalMessageHash } from '../../concordium/evm';
 
 describe('evm', () => {
   it('derives the well-known address of private key 1', () => {
@@ -20,5 +20,13 @@ describe('evm', () => {
     const sig = personalSign(key.privateKey, message);
     expect(sig).toMatch(/^[0-9a-f]{128}(1b|1c)$/);
     expect(recoverPersonalSigner(message, sig)).toBe(key.address);
+  });
+
+  it('derives the same address from the compressed key the registry stores', () => {
+    const key = generateEvmKey();
+    const { secp256k1 } = require('@noble/curves/secp256k1');
+    const compressed = Buffer.from(secp256k1.getPublicKey(Buffer.from(key.privateKey, 'hex'), true)).toString('hex');
+    expect(addressFromPublicKey(compressed)).toBe(key.address);
+    expect(addressFromPublicKey(key.publicKeyUncompressed)).toBe(key.address);
   });
 });

@@ -17,3 +17,4 @@ agent-card.json.raw.json
 .env
 apix-attestations.json
 mcp-tools.json
+agent.json

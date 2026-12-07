@@ -352,6 +352,47 @@ export function registerConcordiumCommands(program: Command, apixVersion = 'dev'
     }));
 
   ccd
+    .command('agent <tokenId>')
+    .description('Who stands behind an agent: owner, badge and linked external keys, read from the chain')
+    .option('--network <network>', 'testnet or mainnet', 'testnet')
+    .action(run(async (tokenId: string, options: { network: string }) => {
+      const cfg = networkConfig(options.network);
+      const { callTool } = await import('../concordium/mcp');
+      const { addressFromPublicKey } = require('../concordium/evm') as typeof import('../concordium/evm');
+      const agent = (await callTool('agent_of', { network: cfg.network, token_id: tokenId })) as Record<string, any> | null;
+      if (!agent) throw new Error(`No agent ${tokenId} on ${cfg.network}.`);
+      fs.writeFileSync('agent.json', JSON.stringify(agent, bigintSafe, 2));
+      const find = (o: any, keys: string[]): any => {
+        if (!o || typeof o !== 'object') return undefined;
+        for (const k of keys) if (o[k] !== undefined && o[k] !== null) return o[k];
+        for (const v of Object.values(o)) { const r = find(v, keys); if (r !== undefined) return r; }
+        return undefined;
+      };
+      const owner = find(agent, ['owner', 'owner_account']);
+      const status = find(agent, ['status']);
+      const tokenAddress = find(agent, ['token_address', 'badge']);
+      const ref = find(agent, ['external_reference']);
+      console.log(chalk.bold(`Agent ${tokenId} on Concordium ${cfg.network}`));
+      console.log(`  Owner account:   ${owner ?? '?'} (created from a Concordium identity)`);
+      if (status) console.log(`  Status:          ${typeof status === 'string' ? status : JSON.stringify(status)}`);
+      if (tokenAddress) {
+        console.log(`  Badge:           ${tokenAddress}`);
+        const verdict = await checkBadge(String(tokenAddress), cfg.network).catch((e: Error) => ({ error: e.message }));
+        const valid = find(verdict, ['valid', 'is_valid', 'verified', 'ok']);
+        console.log(`  Badge check:     ${valid === true ? chalk.green('valid') : valid === false ? chalk.red('NOT valid') : JSON.stringify(verdict).slice(0, 120)}`);
+      }
+      const key = ref ? find(ref, ['key']) : undefined;
+      if (key?.public_key_hex && /secp256k1/.test(key.key_type ?? '') && /^eip155:/.test(key.namespace ?? '')) {
+        console.log(`  Linked key:      ${chalk.green(addressFromPublicKey(key.public_key_hex))} on ${key.namespace} (CIS-8, proven by that key's signature)`);
+      } else if (key) {
+        console.log(`  Linked key:      ${key.namespace} ${key.key_type} ${String(key.public_key_hex).slice(0, 20)}…`);
+      } else {
+        console.log('  Linked key:      none');
+      }
+      console.log(chalk.gray(`  Full record saved to ${path.resolve('agent.json')}`));
+    }));
+
+  ccd
     .command('link-evm')
     .description('Cross-chain identity: link an Ethereum key to your Concordium account (CIS-8), then to your agent')
     .requiredOption('--key <file>', 'Wallet export of the Concordium account that owns the agent (outside any repo)')

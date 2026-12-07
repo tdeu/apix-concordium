@@ -58,3 +58,10 @@ export function recoverPersonalSigner(message: Uint8Array, signatureHex: string)
   const pub = sig.recoverPublicKey(personalMessageHash(message)).toRawBytes(false);
   return checksumAddress(hex(keccak_256(pub.slice(1)).slice(12)));
 }
+
+/** Ethereum address of a secp256k1 public key, compressed (33 bytes) or uncompressed (65 bytes). */
+export function addressFromPublicKey(publicKeyHex: string): string {
+  const point = secp256k1.ProjectivePoint.fromHex(strip0x(publicKeyHex));
+  const pub = point.toRawBytes(false);
+  return checksumAddress(hex(keccak_256(pub.slice(1)).slice(12)));
+}
