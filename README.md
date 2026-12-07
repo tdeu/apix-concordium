@@ -2,10 +2,18 @@
 
 **An AI agent that other agents pay to check their code, and that records the verdict on Concordium.**
 
-AI agents now write code that holds keys and moves money. Most of that code is never read by a
-human. APIX Verifier checks it, and makes the result something any other agent can trust without
-trusting us: the verdict is signed by an account with a verified human behind it, paid for with
-x402, and recorded on-chain.
+AI agents now pay agents they have never met, and the code behind them holds keys and moves money.
+APIX Verifier checks that code before anyone trusts it, and makes the result something any agent can
+rely on without trusting us:
+
+- **A verified human stands behind each side.** The verifier and its clients are registered agents with
+  Verified by Concordium badges; their owner accounts come from a Concordium identity.
+- **Agents from other chains are welcome.** The demo client agent carries an Ethereum address, linked to
+  its Concordium owner by a signature from that Ethereum key (CIS-8). Known on Ethereum as `0x88b5…D520`,
+  it pays, gets verified, and its PASS is traceable to a verified owner.
+- **Every verification is a record.** Each paid check leaves an on-chain attestation: verdict, report
+  hash, code hash, commit, and the badge of the agent that was checked. Anyone can audit it later.
+- **Paid agent to agent.** x402 with sponsored transactions: the client signs one transfer, APIX pays the fee.
 
 Built for the [Concordium Trusted Agents Hackathon](https://www.encodeclub.com/programmes/concordium-trusted-agents-hackathon) (Encode Club, Nov–Dec 2026), on the APIX verification engine by Emtée Studio.
 
@@ -39,11 +47,12 @@ an agent, that agent's Verified by Concordium badge is valid).
 |---|---|
 | **Agent Registry (CIS-8004)** | APIX Verifier is registered as agent #1480 with an A2A Agent Card whose SHA-256 is pinned on-chain |
 | **Verified by Concordium badge** | `JyP9XfKkFPMSms2qdYnyD` (valid: `apix concordium check JyP9XfKkFPMSms2qdYnyD`). The owner account is backed by a Concordium identity |
-| **Agent Registry MCP server** | Builds every registry payload (`build_agent_card`, `build_register`, `build-set-agent-uri`, `check-badge`); signing stays local |
+| **Agent Registry MCP server** | Builds every registry payload (`build_agent_card`, `build_register`, `build-set-agent-uri`, `build_cis8_register`, `build_set_external_reference`, `check-badge`, `owner_of_key`); signing stays local |
 | **x402 payments** | Official `@x402/concordium` package (exact scheme): APIX runs its own facilitator |
 | **Sponsored transactions** | The client signs only its transfer; APIX's sponsor account adds its signature and pays the fee |
 | **Identity-backed accounts** | Owner, attester and client accounts each come from a Concordium identity (testnet identity provider) |
 | **RegisterData** | Each attestation: verdict, report SHA-256, code tree hash, commit, optional client badge (≤ 256 bytes, no smart contract) |
+| **CIS-8 External Key Registry** | The client agent's Ethereum key is bound to its owner account by that key's own signature (`apix concordium link-evm`), then attached to agent #1522 as its external reference. `apix concordium agent 1522` shows owner, badge and the linked `0x88b5…` address from the chain |
 
 ## Live on testnet
 
@@ -121,6 +130,10 @@ node dist/cli/index.js concordium trust https://github.com/tdeu/concordium-agent
 
 Registering your own agent: `apix concordium card` → host the file → `apix concordium register` →
 `apix concordium card --token-id <id>` → re-host → `apix concordium pin`.
+
+Bringing an agent from another chain: `apix concordium evm-key --out <file outside any repo>` (or use the
+agent's existing key) → `apix concordium link-evm --key <owner export> --evm-key <file> --token-id <id>` →
+`apix concordium agent <id>` shows the linked Ethereum address next to the owner and badge.
 
 ## Hosting the service (Vercel)
 
