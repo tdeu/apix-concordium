@@ -52,3 +52,23 @@ export interface BuiltPayload {
   // Possibly more fields (entrypoint, contract, energy...). Unverified: logged on first real run.
   [key: string]: unknown;
 }
+
+export interface McpToolInfo {
+  name: string;
+  description?: string;
+  inputSchema?: unknown;
+}
+
+/** tools/list: every tool the hosted server offers, with its input schema. */
+export async function listTools(): Promise<McpToolInfo[]> {
+  const res = await fetch(`${MCP_URL}/mcp`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method: 'tools/list', params: {} }),
+  });
+  const raw = await res.text();
+  if (!res.ok) throw new McpError(`MCP tools/list: HTTP ${res.status} ${raw.slice(0, 300)}`);
+  const body = JSON.parse(extractJson(raw));
+  if (body.error) throw new McpError(`MCP tools/list: ${body.error.message ?? JSON.stringify(body.error)}`);
+  return (body.result?.tools ?? []) as McpToolInfo[];
+}

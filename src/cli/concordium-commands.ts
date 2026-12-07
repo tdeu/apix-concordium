@@ -352,6 +352,21 @@ export function registerConcordiumCommands(program: Command, apixVersion = 'dev'
     }));
 
   ccd
+    .command('tools [names...]')
+    .description('List the Agent Registry MCP tools; with names, save their input schemas to mcp-tools.json')
+    .action(async (names: string[]) => {
+      const { listTools } = await import('../concordium/mcp');
+      const tools = await listTools();
+      if (!names || names.length === 0) {
+        for (const t of tools) console.log(`${t.name.padEnd(34)} ${(t.description ?? '').split('\n')[0].slice(0, 90)}`);
+        return;
+      }
+      const picked = tools.filter(t => names.includes(t.name));
+      fs.writeFileSync('mcp-tools.json', JSON.stringify(picked, null, 2));
+      console.log(`Saved ${picked.length} schema(s) to ${path.resolve('mcp-tools.json')} (public data, no secrets).`);
+    });
+
+  ccd
     .command('fees')
     .description('What one paid verification costs the service in fees, from the live chain parameters')
     .option('--network <network>', 'testnet or mainnet', 'mainnet')
