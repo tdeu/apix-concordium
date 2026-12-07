@@ -110,6 +110,20 @@ export function createVerifierHandler(options: ServerOptions): (req: http.Incomi
         res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, x-payment, payment-signature', 'access-control-expose-headers': 'payment-required, payment-response', 'access-control-allow-methods': 'GET, POST' });
         return res.end();
       }
+      if (req.method === 'GET' && url.pathname === '/' && /text\/html/.test(String(req.headers.accept ?? '')) && url.searchParams.get('format') !== 'json') {
+        const { landingPage } = await import('./landing');
+        const micro = options.payment ? Number(options.payment.price.amount) : undefined;
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        return res.end(landingPage({
+          origin: url.origin,
+          network: options.cfg.network,
+          attester: attesterAddress,
+          badge: options.badge,
+          agentCardUrl: options.agentCardUrl,
+          priceCcd: micro !== undefined ? String(micro / 1_000_000) : undefined,
+          sponsor: options.payment?.facilitator.sponsor,
+        }));
+      }
       if (req.method === 'GET' && url.pathname === '/') {
         return send(res, 200, {
           agent: 'APIX Verifier',
@@ -117,7 +131,7 @@ export function createVerifierHandler(options: ServerOptions): (req: http.Incomi
           agentCard: options.agentCardUrl ?? null,
           network: options.cfg.network,
           attester: attesterAddress,
-          price: options.payment ? { ...options.payment.price, network: options.cfg.network, protocol: 'x402 exact (Concordium, sponsored fees)', sponsor: options.payment.facilitator.sponsor } : 'free',
+          price: options.payment ? { ...options.payment.price, display: `${Number(options.payment.price.amount) / 1_000_000} CCD`, network: options.cfg.network, protocol: 'x402 exact (Concordium, sponsored fees)', sponsor: options.payment.facilitator.sponsor } : 'free',
           usage: { attestations: 'GET /attestations?app=https://github.com/owner/repo', verify: 'POST /verify {"repo":"https://github.com/owner/repo","ref":"optional","subject":"optional badge"}', attestation: 'GET /attestation/<txHash>' },
         });
       }
