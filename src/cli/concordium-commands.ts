@@ -352,6 +352,59 @@ export function registerConcordiumCommands(program: Command, apixVersion = 'dev'
     }));
 
   ccd
+    .command('link-evm')
+    .description('Cross-chain identity: link an Ethereum key to your Concordium account (CIS-8), then to your agent')
+    .requiredOption('--key <file>', 'Wallet export of the Concordium account that owns the agent (outside any repo)')
+    .requiredOption('--evm-key <file>', 'Ethereum key made with `apix concordium evm-key` (outside any repo)')
+    .option('--token-id <id>', 'Agent token id to attach the link to (CIS-8004 external reference)')
+    .option('--chain <caip2>', 'Chain of the Ethereum key, CAIP-2', 'eip155:11155111')
+    .option('--network <network>', 'testnet or mainnet', 'testnet')
+    .action(run(async (options: { key: string; evmKey: string; tokenId?: string; chain: string; network: string }) => {
+      const cfg = networkConfig(options.network);
+      if (cfg.network === 'mainnet') throw new Error('link-evm is limited to testnet in this build.');
+      assertKeyOutsideRepo(options.key);
+      assertKeyOutsideRepo(options.evmKey);
+      const wallet = loadWallet(options.key);
+      const { evmKeyFromPrivate } = require('../concordium/evm') as typeof import('../concordium/evm');
+      const saved = JSON.parse(fs.readFileSync(options.evmKey, 'utf8')) as { privateKey?: string };
+      if (!saved.privateKey) throw new Error(`${options.evmKey} is not a key made by apix concordium evm-key.`);
+      const evm = evmKeyFromPrivate(saved.privateKey);
+      const { linkEvmKey, ownerOfKey, evmExternalKey, attachReference } = await import('../concordium/cis8');
+      const externalKey = evmExternalKey(evm, options.chain);
+      console.log(`Concordium account: ${AccountAddress.toBase58(wallet.sender)}`);
+      console.log(`Ethereum address:   ${evm.address} (${options.chain})`);
+
+      const existing = await ownerOfKey(cfg, externalKey);
+      if (existing) {
+        console.log(chalk.gray('1/2 CIS-8 link already on-chain, skipping.'));
+      } else {
+        console.log('1/2 Signing the CIS-8 proof with the Ethereum key and registering the link…');
+        const linked = await linkEvmKey(cfg, wallet, evm, options.chain);
+        if (linked.outcome !== 'success') throw new Error(`CIS-8 registration rejected: ${JSON.stringify(linked.rejectReason, bigintSafe)}`);
+        console.log(chalk.green(`✅ Linked: ${txLink(cfg, linked.txHash)}`));
+      }
+      console.log(chalk.gray(`   owner_of_key: ${JSON.stringify(await ownerOfKey(cfg, externalKey), bigintSafe).slice(0, 200)}`));
+
+      if (!options.tokenId) {
+        console.log(chalk.gray('2/2 No --token-id: the agent itself was not changed.'));
+        return;
+      }
+      console.log(`2/2 Attaching the link to agent ${options.tokenId}…`);
+      try {
+        const attached = await attachReference(cfg, wallet, Number(options.tokenId), externalKey);
+        if (attached.outcome !== 'success') throw new Error(`setExternalReference rejected: ${JSON.stringify(attached.rejectReason, bigintSafe)}`);
+        console.log(chalk.green(`✅ Agent ${options.tokenId} now carries ${evm.address}: ${txLink(cfg, attached.txHash)}`));
+      } catch (error) {
+        const schemas = (error as { schemas?: unknown }).schemas;
+        if (schemas) {
+          fs.writeFileSync('mcp-tools.json', JSON.stringify(schemas, null, 2));
+          console.log(chalk.yellow(`Saved the registry's schemas to ${path.resolve('mcp-tools.json')}: send that file to Claude.`));
+        }
+        throw error;
+      }
+    }));
+
+  ccd
     .command('evm-key')
     .description('Create a test Ethereum key for a CIS-8 link (saved outside any repo; needs no funds)')
     .requiredOption('--out <file>', 'Where to save the key, outside any git repository')
