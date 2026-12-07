@@ -378,7 +378,7 @@ export function registerConcordiumCommands(program: Command, apixVersion = 'dev'
       if (tokenAddress) {
         console.log(`  Badge:           ${tokenAddress}`);
         const verdict = await checkBadge(String(tokenAddress), cfg.network).catch((e: Error) => ({ error: e.message }));
-        const valid = find(verdict, ['valid', 'is_valid', 'verified', 'ok']);
+        const valid = find(verdict, ['badge_valid', 'valid']);
         console.log(`  Badge check:     ${valid === true ? chalk.green('valid') : valid === false ? chalk.red('NOT valid') : JSON.stringify(verdict).slice(0, 120)}`);
       }
       const key = ref ? find(ref, ['key']) : undefined;

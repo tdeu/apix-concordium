@@ -67,6 +67,10 @@ node dist/cli/index.js concordium request https://github.com/tdeu/concordium-age
 | Full flow: attestation **PASS** naming the client agent's badge (`apix concordium trust … --require-badge` → ALLOW) | [82efcc71…](https://ccdexplorer.io/testnet/transaction/82efcc712a08d20288467cabf05bbd47125e63455d09ad6a72eeca075a946841) |
 | Hosted service: client agent pays the verifier on Vercel | [9cd79f15…](https://ccdexplorer.io/testnet/transaction/9cd79f15b1209ad2552200531983ec410e90b4f19db70e85e7575616c41ff43f) |
 | Hosted service: attestation **PASS** for concordium-agent-safe, naming the client agent's badge | [f9d40bcb…](https://ccdexplorer.io/testnet/transaction/f9d40bcb4381e7023be22ffbf642b467d5399a348d78357664a6018382b3863d) |
+| Cross-chain: client agent's Ethereum key (Sepolia, `0x88b5c257B8BE7Fe0010F14625cB68b4aD45bD520`) linked to its owner account, proven by that key's signature (CIS-8) | [74ff7518…](https://ccdexplorer.io/testnet/transaction/74ff751867e7e619c7378d6d117f0e10bfa73467bb2eb52d48c638666f9317a5) |
+| Cross-chain: the link attached to client agent #1522 (CIS-8004 external reference) | [a27c265f…](https://ccdexplorer.io/testnet/transaction/a27c265f6c4054241c48050b4b58e7ce062b050d43cec69ef5ee012f5a9b1381) |
+| Cross-chain agent pays the hosted verifier | [4b225771…](https://ccdexplorer.io/testnet/transaction/4b225771af943ebfc3848cf69de101f396e093ffe9293baeff9f239b766ed6cc) |
+| Attestation **PASS** naming that agent's badge: from `0x88b5…` to agent #1522 to a verified owner and a PASS | [54433886…](https://ccdexplorer.io/testnet/transaction/54433886d142bc455f4ede285667826875e2722d241c7b94459c36ea0e761a4c) |
 | Agent Cards | [APIX Verifier](https://apix-agent-card.vercel.app/.well-known/agent-card.json), [client agent](https://apix-agent-card.vercel.app/client/agent-card.json) |
 
 ## What the checks look for
